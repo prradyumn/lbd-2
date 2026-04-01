@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aanya's Word Quest</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a12;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', 'Arial Rounded MT Bold', sans-serif;
+  }
+
+  #game-container {
+    width: 1920px;
+    height: 1080px;
+    position: relative;
+    transform-origin: center center;
+  }
+
+  .bg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    z-index: 0;
+  }
+
+  /* ── Screens ── */
+  .screen {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.55s ease;
+  }
+  .screen.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* ── 6 Background Lantern Glows ── */
+  #bg-lanterns-layer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 2;
+    pointer-events: none;
+    display: none;
+  }
+  #bg-lanterns-layer.visible {
+    display: block;
+  }
+  .bg-lantern {
+    position: absolute;
+    z-index: 1;
+    width: 100px;
+    height: 140px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+    transform: translate(-50%, -50%);
+  }
+  .bg-lantern.lit {
+    opacity: 1;
+  }
+  .bg-lantern .glow-core {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 50px;
+    height: 60px;
+    background: radial-gradient(ellipse, rgba(255,220,120,0.95) 0%, rgba(255,180,60,0.6) 35%, rgba(255,140,30,0.25) 60%, transparent 85%);
+    border-radius: 50%;
+    animation: lanternFlicker 2.5s ease-in-out infinite alternate;
+  }
+  .bg-lantern .glow-outer {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 160px;
+    height: 180px;
+    background: radial-gradient(ellipse, rgba(255,200,80,0.3) 0%, rgba(255,160,40,0.1) 40%, transparent 70%);
+    border-radius: 50%;
+    animation: lanternPulse 3s ease-in-out infinite alternate;
+  }
+
+  /* Extra-bright burst when a lantern first lights up */
+  .bg-lantern.lighting .glow-core {
+    animation: lanternBurst 1.5s ease-out forwards;
+  }
+  .bg-lantern.lighting .glow-outer {
+    animation: lanternBurstOuter 1.5s ease-out forwards;
+  }
+  @keyframes lanternBurst {
+    0% { transform: translate(-50%,-50%) scale(0.3); opacity: 0; }
+    30% { transform: translate(-50%,-50%) scale(1.8); opacity: 1; }
+    100% { transform: translate(-50%,-50%) scale(1); opacity: 0.9; }
+  }
+  @keyframes lanternBurstOuter {
+    0% { transform: translate(-50%,-50%) scale(0.4); opacity: 0; }
+    30% { transform: translate(-50%,-50%) scale(2); opacity: 1; }
+    100% { transform: translate(-50%,-50%) scale(1); opacity: 0.8; }
+  }
+
+  @keyframes lanternFlicker {
+    0% { opacity: 0.85; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+    100% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.02); }
+  }
+  @keyframes lanternPulse {
+    0% { opacity: 0.7; }
+    100% { opacity: 1; }
+  }
+
+  /* ── Lantern transition screen overlay text ── */
+  #lantern-screen {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 120px;
+  }
+  .lantern-message {
+    font-size: 48px;
+    font-weight: 800;
+    color: #f5d76e;
+    text-shadow: 0 0 20px rgba(245,215,110,0.6), 0 2px 6px rgba(0,0,0,0.5);
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  #lantern-screen.active .lantern-message {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ── Intro Screen ── */
+  #intro-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 60px;
+  }
+  .intro-banner-wrap {
+    position: relative;
+    width: 1100px;
+  }
+  .intro-banner-wrap img {
+    width: 100%;
+    display: block;
+  }
+  .intro-banner-text {
+    position: absolute;
+    top: 50%; left: 55%;
+    transform: translate(-50%, -50%);
+    font-size: 42px;
+    font-weight: 700;
+    color: #3a2a10;
+    text-align: center;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(255,255,255,0.3);
+  }
+
+  /* ── Question Screen ── */
+  #question-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .question-banner-wrap {
+    position: relative;
+    width: 1000px;
+    margin-top: 50px;
+  }
+  .question-banner-wrap img {
+    width: 100%;
+    display: block;
+  }
+  .question-text {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 38px;
+    font-weight: 700;
+    color: #3a2a10;
+    text-align: center;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(255,255,255,0.3);
+  }
+  .question-text .blank {
+    display: inline-block;
+    min-width: 140px;
+    border-bottom: 4px solid #3a2a10;
+    margin: 0 4px;
+    vertical-align: baseline;
+  }
+  .question-text .filled {
+    color: #15752e;
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+    border-bottom: none;
+  }
+
+  /* Progress indicator */
+  .progress-bar {
+    display: flex;
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .progress-dot {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.25);
+    border: 2px solid rgba(255,255,255,0.4);
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .progress-dot.done {
+    background: #2ecc40;
+    border-color: #27ae60;
+    box-shadow: 0 0 8px rgba(46,204,64,0.5);
+  }
+  .progress-dot.current {
+    border-color: #f1c40f;
+    background: rgba(241,196,15,0.35);
+    box-shadow: 0 0 10px rgba(241,196,15,0.4);
+  }
+
+  /* ── Options Row ── */
+  .options-row {
+    display: flex;
+    gap: 80px;
+    margin-top: auto;
+    margin-bottom: 100px;
+    justify-content: center;
+    align-items: flex-end;
+  }
+
+  .option {
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.2s;
+    width: 240px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .option:hover:not(.disabled) {
+    transform: scale(1.08);
+  }
+  .option.disabled {
+    cursor: default;
+    pointer-events: none;
+  }
+
+  .option .lantern-img {
+    width: 220px;
+    height: auto;
+    display: block;
+    transition: opacity 0.35s ease, filter 0.35s ease;
+  }
+  /* Lanterns that have no separate default asset use the glow file,
+     so dim them down so they look unlit */
+  .option .lantern-img.uses-glow {
+    filter: brightness(0.45) saturate(0.2);
+    transition: filter 0.35s ease, opacity 0.35s ease;
+  }
+  .option .lantern-glow {
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 220px;
+    height: auto;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+
+  /* Correct state — show bright glow, hide default */
+  .option.correct .lantern-glow {
+    opacity: 1;
+  }
+  .option.correct .lantern-img {
+    opacity: 0;
+  }
+  .option.correct::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+    border-radius: 20px;
+    background: radial-gradient(circle, rgba(46,204,64,0.25) 0%, transparent 70%);
+    pointer-events: none;
+    animation: pulseGreen 1.2s ease-in-out infinite;
+  }
+
+  /* Wrong state — red glow, NO greyscale */
+  .option.wrong::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+    border-radius: 20px;
+    background: radial-gradient(circle, rgba(255,30,30,0.4) 0%, transparent 70%);
+    pointer-events: none;
+    animation: pulseRed 0.6s ease-in-out;
+  }
+
+  /* Shake animation for wrong picks */
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    15% { transform: translateX(-14px); }
+    30% { transform: translateX(12px); }
+    45% { transform: translateX(-10px); }
+    60% { transform: translateX(8px); }
+    75% { transform: translateX(-4px); }
+    90% { transform: translateX(2px); }
+  }
+  .option.shake {
+    animation: shake 0.5s ease;
+  }
+
+  @keyframes pulseGreen {
+    0%, 100% { opacity: 0.7; }
+    50% { opacity: 1; }
+  }
+  @keyframes pulseRed {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* ── End Screen ── */
+  #end-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 30px;
+  }
+  .end-card {
+    background: radial-gradient(ellipse at center, rgba(20,15,40,0.92), rgba(10,8,25,0.96));
+    border: 3px solid rgba(212,175,55,0.6);
+    border-radius: 30px;
+    padding: 60px 100px;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(212,175,55,0.15), inset 0 0 40px rgba(0,0,0,0.3);
+  }
+  .end-title {
+    font-size: 56px;
+    font-weight: 800;
+    color: #f5d76e;
+    text-shadow: 0 2px 12px rgba(245,215,110,0.5);
+    margin-bottom: 16px;
+  }
+  .end-score {
+    font-size: 80px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(255,255,255,0.3);
+    margin-bottom: 8px;
+  }
+  .end-message {
+    font-size: 30px;
+    color: #c8b8e0;
+    margin-bottom: 10px;
+  }
+  .end-lanterns-label {
+    font-size: 24px;
+    color: #b8a8d0;
+    margin-bottom: 30px;
+  }
+  .end-lanterns-label span {
+    color: #f5d76e;
+    font-weight: 700;
+    font-size: 28px;
+  }
+  .btn-replay {
+    font-size: 32px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #7b2ff7, #5b1fd4);
+    border: none;
+    border-radius: 50px;
+    padding: 18px 60px;
+    cursor: pointer;
+    box-shadow: 0 6px 30px rgba(123,47,247,0.4);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .btn-replay:hover {
+    transform: scale(1.06);
+    box-shadow: 0 8px 40px rgba(123,47,247,0.6);
+  }
+
+  @keyframes tapPulse {
+    0%, 100% { opacity: 0.6; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.05); }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <img class="bg" src="main bg.png" alt="background">
+
+  <!-- 6 Background Lantern Glow Overlays — hidden during questions -->
+  <div id="bg-lanterns-layer">
+    <div class="bg-lantern" id="lamp-0" style="left:170px; top:210px;">
+      <div class="glow-outer"></div><div class="glow-core"></div>
+    </div>
+    <div class="bg-lantern" id="lamp-1" style="left:385px; top:310px;">
+      <div class="glow-outer"></div><div class="glow-core"></div>
+    </div>
+    <div class="bg-lantern" id="lamp-2" style="left:620px; top:375px;">
+      <div class="glow-outer"></div><div class="glow-core"></div>
+    </div>
+    <div class="bg-lantern" id="lamp-3" style="left:1300px; top:375px;">
+      <div class="glow-outer"></div><div class="glow-core"></div>
+    </div>
+    <div class="bg-lantern" id="lamp-4" style="left:1535px; top:310px;">
+      <div class="glow-outer"></div><div class="glow-core"></div>
+    </div>
+    <div class="bg-lantern" id="lamp-5" style="left:1750px; top:210px;">
+      <div class="glow-outer"></div><div class="glow-core"></div>
+    </div>
+  </div>
+
+  <!-- Tap to start (needed for browser autoplay policy) -->
+  <div id="start-screen" class="screen active" style="display:flex;align-items:center;justify-content:center;cursor:pointer;">
+    <div style="text-align:center;">
+      <div style="font-size:64px;font-weight:800;color:#f5d76e;text-shadow:0 0 30px rgba(245,215,110,0.6),0 3px 8px rgba(0,0,0,0.5);margin-bottom:30px;">Aanya's Word Quest</div>
+      <div style="font-size:36px;color:#e0d0f0;text-shadow:0 2px 6px rgba(0,0,0,0.4);animation:tapPulse 1.5s ease-in-out infinite;">Tap to Start</div>
+    </div>
+  </div>
+
+  <!-- Intro -->
+  <div id="intro-screen" class="screen">
+    <div class="intro-banner-wrap">
+      <img src="long instruction box.png" alt="banner">
+      <div class="intro-banner-text">Help Aanya select the correct word.</div>
+    </div>
+  </div>
+
+  <!-- Lantern celebration transition (shows bg + newly lit lamp) -->
+  <div id="lantern-screen" class="screen">
+    <div class="lantern-message" id="lantern-message"></div>
+  </div>
+
+  <!-- Question -->
+  <div id="question-screen" class="screen">
+    <div class="question-banner-wrap">
+      <img src="small instruction box.png" alt="banner">
+      <div class="question-text" id="sentence-display"></div>
+    </div>
+    <div class="progress-bar" id="progress-bar"></div>
+    <div class="options-row" id="options-row"></div>
+  </div>
+
+  <!-- End -->
+  <div id="end-screen" class="screen">
+    <div class="end-card">
+      <div class="end-title" id="end-title">Well Done!</div>
+      <div class="end-score" id="end-score"></div>
+      <div class="end-message" id="end-message"></div>
+      <div class="end-lanterns-label" id="end-lanterns-label"></div>
+      <button class="btn-replay" onclick="restartGame()">Play Again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Audio ──
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+function ensureAudio() { if (!audioCtx) audioCtx = new AudioCtx(); }
+
+function playCorrectSound() {
+  ensureAudio();
+  const now = audioCtx.currentTime;
+  [520, 780].forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now + i * 0.12);
+    gain.gain.setValueAtTime(0.35, now + i * 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.5);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now + i * 0.12);
+    osc.stop(now + i * 0.12 + 0.5);
+  });
+  const osc2 = audioCtx.createOscillator();
+  const g2 = audioCtx.createGain();
+  osc2.type = 'triangle';
+  osc2.frequency.setValueAtTime(1200, now + 0.15);
+  g2.gain.setValueAtTime(0.15, now + 0.15);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+  osc2.connect(g2).connect(audioCtx.destination);
+  osc2.start(now + 0.15);
+  osc2.stop(now + 0.7);
+}
+
+function playWrongSound() {
+  ensureAudio();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(180, now);
+  osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+  gain.gain.setValueAtTime(0.2, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.35);
+  const osc2 = audioCtx.createOscillator();
+  const g2 = audioCtx.createGain();
+  osc2.type = 'sawtooth';
+  osc2.frequency.setValueAtTime(120, now + 0.08);
+  g2.gain.setValueAtTime(0.12, now + 0.08);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+  osc2.connect(g2).connect(audioCtx.destination);
+  osc2.start(now + 0.08);
+  osc2.stop(now + 0.35);
+}
+
+function playLanternLightSound() {
+  ensureAudio();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(300, now);
+  osc.frequency.exponentialRampToValueAtTime(600, now + 0.4);
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(0.25, now + 0.1);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + 0.8);
+  const osc2 = audioCtx.createOscillator();
+  const g2 = audioCtx.createGain();
+  osc2.type = 'triangle';
+  osc2.frequency.setValueAtTime(900, now + 0.2);
+  osc2.frequency.exponentialRampToValueAtTime(1400, now + 0.7);
+  g2.gain.setValueAtTime(0.08, now + 0.2);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+  osc2.connect(g2).connect(audioCtx.destination);
+  osc2.start(now + 0.2); osc2.stop(now + 0.9);
+}
+
+function playEndFanfare() {
+  ensureAudio();
+  const now = audioCtx.currentTime;
+  [523, 659, 784, 1047].forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now + i * 0.15);
+    gain.gain.setValueAtTime(0.3, now + i * 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.8);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now + i * 0.15);
+    osc.stop(now + i * 0.15 + 0.8);
+  });
+}
+
+// ── Assets ──
+const defaultAssets = {
+  'That': 'that.png', 'Those': 'those.png', 'What': 'what.png',
+  'Which': 'which option.png', 'Whose': 'whose option.png',
+  'This': null, 'These': null
+};
+const glowAssets = {
+  'That': 'glow that.png', 'These': 'glow these.png', 'This': 'glow this.png',
+  'Those': 'glow those.png', 'What': 'glow what.png', 'Which': 'glow which.png',
+  'Whose': 'glow whose.png'
+};
+
+// ── Questions (6 questions = 6 lanterns, 1:1) ──
+const questions = [
+  { sentence: '_____ color is your bag?',   answer: 'What',  options: ['Which', 'What',  'Whose'] },
+  { sentence: '_____ pen is yours?',         answer: 'Which', options: ['Which', 'What',  'Whose'] },
+  { sentence: '_____ jacket is this?',       answer: 'Whose', options: ['Which', 'What',  'Whose'] },
+  { sentence: '_____ is my hat.',            answer: 'That',  options: ['That',  'These', 'Those'] },
+  { sentence: '_____ bag is torn.',          answer: 'This',  options: ['This',  'These', 'Those'] },
+  { sentence: '_____ mangoes are ripe.',     answer: 'These', options: ['That',  'These', 'This']  }
+];
+
+let currentQ = 0;
+let lanternsLit = 0;
+let busy = false;
+
+// ── Scaling ──
+function scaleGame() {
+  const c = document.getElementById('game-container');
+  const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  c.style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', scaleGame);
+scaleGame();
+
+// ── Screen transitions ──
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+
+  // Only show bg lanterns on the lantern celebration screen and end screen
+  const layer = document.getElementById('bg-lanterns-layer');
+  if (id === 'lantern-screen' || id === 'end-screen') {
+    layer.classList.add('visible');
+  } else {
+    layer.classList.remove('visible');
+  }
+}
+
+// ── Light a background lantern with burst effect ──
+function lightNextLantern() {
+  if (lanternsLit >= 6) return;
+  const lamp = document.getElementById('lamp-' + lanternsLit);
+  lamp.classList.add('lit', 'lighting');
+  lanternsLit++;
+  playLanternLightSound();
+  // Remove burst class after animation so it settles into normal flicker
+  setTimeout(() => lamp.classList.remove('lighting'), 1500);
+}
+
+function resetLanterns() {
+  for (let i = 0; i < 6; i++) {
+    const lamp = document.getElementById('lamp-' + i);
+    lamp.classList.remove('lit', 'lighting');
+  }
+  lanternsLit = 0;
+}
+
+// ── Build progress dots (6 dots = 6 lanterns) ──
+function buildProgress() {
+  const bar = document.getElementById('progress-bar');
+  bar.innerHTML = '';
+  for (let i = 0; i < questions.length; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'progress-dot';
+    if (i < lanternsLit) {
+      dot.classList.add('done');
+    } else if (i === currentQ) {
+      dot.classList.add('current');
+    }
+    bar.appendChild(dot);
+  }
+}
+
+// ── Render question ──
+function renderQuestion() {
+  const q = questions[currentQ];
+  busy = false;
+
+  document.getElementById('sentence-display').innerHTML = q.sentence.replace('_____',
+    '<span class="blank" id="blank-slot">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>');
+
+  buildProgress();
+
+  const row = document.getElementById('options-row');
+  row.innerHTML = '';
+
+  q.options.forEach(word => {
+    const div = document.createElement('div');
+    div.className = 'option';
+    div.dataset.word = word;
+
+    const hasDefault = defaultAssets[word] !== null;
+
+    const img = document.createElement('img');
+    img.className = 'lantern-img' + (hasDefault ? '' : ' uses-glow');
+    img.src = hasDefault ? defaultAssets[word] : glowAssets[word];
+    img.alt = word;
+    img.draggable = false;
+    div.appendChild(img);
+
+    const glow = document.createElement('img');
+    glow.className = 'lantern-glow';
+    glow.src = glowAssets[word];
+    glow.alt = word + ' glow';
+    glow.draggable = false;
+    div.appendChild(glow);
+
+    div.addEventListener('click', () => handlePick(div, word, q));
+    row.appendChild(div);
+  });
+}
+
+// ── Handle answer pick ──
+function handlePick(el, word, q) {
+  if (busy) return;
+  busy = true;
+
+  if (word === q.answer) {
+    // ── CORRECT — glow lantern, fill blank, light bg lamp ──
+    playCorrectSound();
+    el.classList.add('correct');
+    document.querySelectorAll('.option').forEach(o => o.classList.add('disabled'));
+
+    // Fill the blank with the answer
+    setTimeout(() => {
+      const blank = document.getElementById('blank-slot');
+      blank.textContent = q.answer;
+      blank.classList.add('filled');
+    }, 300);
+
+    // After a moment → lantern celebration screen → light the lamp → next
+    setTimeout(() => {
+      const lampNum = lanternsLit + 1;
+      document.getElementById('lantern-message').textContent =
+        'Lantern ' + lampNum + ' of 6 lit!';
+      showScreen('lantern-screen');
+
+      // Light the bg lantern after screen fades in
+      setTimeout(() => lightNextLantern(), 400);
+
+      // Then advance to next question or end
+      setTimeout(() => advanceToNext(), 2200);
+    }, 1500);
+
+  } else {
+    // ── WRONG — red flash + shake, back to normal, try again ──
+    playWrongSound();
+    el.classList.add('wrong', 'shake');
+
+    setTimeout(() => {
+      el.classList.remove('wrong', 'shake');
+      busy = false; // all options stay normal, user picks again
+    }, 700);
+  }
+}
+
+// ── Advance to next question or end ──
+function advanceToNext() {
+  currentQ++;
+  if (currentQ < questions.length) {
+    renderQuestion();
+    showScreen('question-screen');
+  } else {
+    showEndScreen();
+  }
+}
+
+// ── End screen — all 6 lanterns lit, game complete ──
+function showEndScreen() {
+  playEndFanfare();
+
+  document.getElementById('end-title').textContent = 'Amazing!';
+  document.getElementById('end-score').textContent = '6 / 6';
+  document.getElementById('end-message').textContent = 'All lanterns are glowing! Aanya is proud of you!';
+  document.getElementById('end-lanterns-label').innerHTML =
+    'You completed the quest!';
+
+  showScreen('end-screen');
+}
+
+// ── Restart ──
+function restartGame() {
+  currentQ = 0;
+  busy = false;
+  narratorAudio.pause();
+  narratorAudio.currentTime = 0;
+  resetLanterns();
+  startGame();
+}
+
+// ── Narrator audio ──
+const narratorAudio = new Audio('audio.mp3');
+
+function goToFirstQuestion() {
+  showScreen('lantern-screen');
+  document.getElementById('lantern-message').textContent = '';
+  setTimeout(() => {
+    renderQuestion();
+    showScreen('question-screen');
+  }, 900);
+}
+
+// ── Start (called after user tap) ──
+function startGame() {
+  showScreen('intro-screen');
+
+  narratorAudio.currentTime = 0;
+  narratorAudio.play().then(() => {
+    // Audio playing — wait for it to finish
+    narratorAudio.onended = goToFirstQuestion;
+  }).catch(() => {
+    // Audio blocked/failed — just wait 3s then proceed
+    setTimeout(goToFirstQuestion, 3000);
+  });
+}
+
+// ── First launch: wait for user tap ──
+document.getElementById('start-screen').addEventListener('click', function() {
+  ensureAudio(); // unlock Web Audio context too
+  startGame();
+});
+</script>
+</body>
+</html>
